@@ -242,6 +242,46 @@ def test_a_person_named_again_in_another_case_comes_back_declined():
     assert m.unknown_tokens(masked) == []
 
 
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        (r"Rozmowa:\r\nKatarzyna Testowska prosi o ofertę.", "Katarzyna Testowska"),
+        (r"Kontakt:\tJan Testowski, tel. 500 000 001", "Jan Testowski"),
+    ],
+    ids=["line-break", "tab"],
+)
+def test_a_name_after_an_escape_written_out_is_masked(text, name):
+    """A line break or a tab written out as a backslash and a letter (a pasted JSON or log, a note
+    imported so, a mail from a form that writes its escapes) hid the name after it from polanon's
+    rules before 0.4.4, and the name went to the model whole."""
+    m = privacy.polanon_masker()
+    masked = m.mask(text)
+    data = m.mask_data({"notatka": text})
+    for word in name.split():
+        assert word not in masked and word not in json.dumps(data, ensure_ascii=False)
+    assert m.restore(masked) == text
+    assert m.restore_data(data) == {"notatka": text}
+
+
+def test_a_surname_after_a_tokens_colon_in_the_history_is_masked_with_ner():
+    """PolSales masks with plain_input, which writes a stored <OSOBA_4:Kubiak> as [OSOBA_4:Kubiak];
+    before polanon 0.4.7 the spaCy model read that as one word, and the surname went to the model
+    with every request of the conversation. The rules alone find no surname on its own."""
+    pytest.importorskip("pl_core_news_md")
+    m = privacy.polanon_masker(with_ner=True)
+    masked = m.mask_messages(
+        [
+            {"role": "user", "content": "Kto dzwonił wczoraj?"},
+            {"role": "assistant", "content": [{"type": "text", "text": "Dzwonił <OSOBA_4:Kubiak> w sprawie piłek."}]},
+            {"role": "user", "content": [{"type": "text", "text": "Przygotuj dla niego ofertę."}]},
+        ]
+    )
+    assert "Kubiak" not in json.dumps(masked, ensure_ascii=False)
+    old = masked[1]["content"][0]["text"]
+    assert old == "Dzwonił [OSOBA_4:<OSOBA_1>] w sprawie piłek."
+    assert m.restore(old) == "Dzwonił [OSOBA_4:Kubiak] w sprawie piłek."
+
+
 def test_the_token_shape_is_polanons():
     """privacy.TOKEN_RE mirrors polanon's CASED_TOKEN_PATTERN without importing polanon on load."""
     from polanon.policy import CASED_TOKEN_PATTERN

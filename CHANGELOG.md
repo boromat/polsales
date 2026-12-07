@@ -5,6 +5,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+- **A name right after an escape written out is masked.** Text that holds a line break or a tab
+  written out as a backslash and a letter, `\r\n` or `\t` (a JSON or a log pasted into the chat,
+  a note imported so, a mail from a form that writes its escapes), hid the name after it from
+  polanon: "Katarzyna Testowska" after `\r\n` and "Jan Testowski" after `\t` went to the model
+  whole by default, and their first names with NER mode on. polanon 0.4.4 reads such escapes as
+  the characters they stand for. A line break stored as one, in a tool result too, was masked
+  before.
+- **With NER mode on, a surname after a token's colon is masked.** PolSales keeps the chat
+  history with real values and masks it with polanon's `plain_input=True`, which writes
+  token-shaped text in square brackets before reading it. A message in the history with a surname
+  right after a token's colon, `<OSOBA_4:Kubiak>`, became `[OSOBA_4:Kubiak]`, the spaCy model read
+  that as one word, and the surname went to the model with every request of the conversation.
+  polanon 0.4.7 masks it, `[OSOBA_4:<OSOBA_1>]`, restored as `[OSOBA_4:Kubiak]`. Without NER mode
+  nothing changes here: the rules find no surname on its own, after a colon or not, and a first
+  name after the colon was masked before.
+
+### Changed
+- polanon 0.4.7 or later is required (from 0.4.3), for the `ner` extra too, so no install that
+  meets the requirement lacks the fixes above. A Docker deployment gets it with
+  `docker compose up -d --build` after the update: the changed `pyproject.toml` rebuilds the
+  backend image's dependency layer. An image built before keeps the polanon it had.
+- In NER mode, polanon's ML filter reviews a history sent again only once (0.4.5): masking the
+  same 80 messages on a later request took about 0.10 s instead of 0.16 s. The arbiter that 0.4.5
+  added, FastPDN beside the spaCy model, stays off: PolSales does not turn it on.
+
 ## [1.1.4] - 2026-11-22
 
 ### Fixed
