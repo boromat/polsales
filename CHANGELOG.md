@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-07
+
 ### Security
 - **A name right after an escape written out is masked.** Text that holds a line break or a tab
   written out as a backslash and a letter, `\r\n` or `\t` (a JSON or a log pasted into the chat,
